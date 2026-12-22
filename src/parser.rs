@@ -41,11 +41,11 @@
 //!  2. If the key is "None" we're done with given list of key value pairs
 //!  3. Read string to determine the value type
 //!  4. Skip next 8 bytes (there's debate about what this means, but it doesn't
-//!    matter)
+//!     matter)
 //!  5. Decode the value based on the value type:
 //!      - "BoolProperty": read byte. Does it equal 1?
 //!      - "ByteProperty": read string. If it is "None", skip 1 byte.
-//!                        Otherwise, read a second string.
+//!        Otherwise, read a second string.
 //!      - "FloatProperty": little endian encoded 32bit float
 //!      - "IntProperty": 32bit signed integer
 //!      - "NameProperty": read string
@@ -109,7 +109,9 @@
 //! was in the middle of a byte. Beware of handling endianness here: we read bytes
 //! sequentially, and then within each byte we take bits from least significant
 //! to most significant. For example, say we had the following 2 bytes in memory:
-//!     `abcdefgh ijklmnop`
+//! ```
+//!     abcdefgh ijklmnop
+//! ```
 //! Here, `a` is the most significant bit of the first byte, and `h` is the least
 //! significant. The replay will want the bits in the order `hgfedcba ponmlkji`.
 //! For integers, bits are read from least significant to most significant, i.e.
@@ -145,8 +147,8 @@
 //!
 //! Vector3i:
 //!
-//!   - size in bits: read 4 or 5 bits (value less than 22, or 20 if net version < 7)
-//!                   the 5th bit is only read if setting it still keeps our value under the bound.
+//!   - size in bits: read 4 or 5 bits (value less than 22, or 20 if net version < 7).
+//!     The 5th bit is only read if setting it still keeps our value under the bound.
 //!   - bias: 2^(size in bits + 1)
 //!   - bit_limit: size in bits + 2
 //!   - x: (read bits (bit_limit) - bias)
