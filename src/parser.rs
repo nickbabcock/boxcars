@@ -109,7 +109,7 @@
 //! was in the middle of a byte. Beware of handling endianness here: we read bytes
 //! sequentially, and then within each byte we take bits from least significant
 //! to most significant. For example, say we had the following 2 bytes in memory:
-//! ```
+//! ```ignore
 //!     abcdefgh ijklmnop
 //! ```
 //! Here, `a` is the most significant bit of the first byte, and `h` is the least

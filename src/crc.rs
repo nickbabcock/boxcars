@@ -47,7 +47,7 @@ static CRC_TABLE: [[u32; 256]; 16] = gen_crc_table(0x04c1_1db7);
 /// - `ReflectOut` = False
 ///
 /// This implementation is a slice by 16 from the unreal engine seen in Bakkes' CPPRP
-/// (https://github.com/Bakkes/CPPRP/blob/58fc19a972a7a0af059407982bdf553cfe091831/CPPRP/CRC.h#L245)
+/// (<https://github.com/Bakkes/CPPRP/blob/58fc19a972a7a0af059407982bdf553cfe091831/CPPRP/CRC.h#L245>)
 pub fn calc_crc(data: &[u8]) -> u32 {
     let mut crc = !(0xefcb_f201_u32.swap_bytes());
     crc = data.chunks_exact(16).fold(crc, |acc, sl| {
