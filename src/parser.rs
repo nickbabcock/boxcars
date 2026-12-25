@@ -37,22 +37,30 @@
 //! stats, etc). Visualize the properties as a map of key-value pairs. The
 //! format is to:
 //!
-//!  - Read string. This will be the key
-//!  - If the key is "None" we're done with given key value pair
-//!  - Read string to determine the value type
-//!  - Skip next 8 bytes (there's debate about what this means, but it doesn't
-//!    matter)
-//!  - Decode the value based on the value type:
-//!    - "BoolProperty": read byte. Does it equal 1?
-//!    - "ByteProperty": read two strings (unless the first seen is related to
-//!      steam / ps4)
-//!    - "FloatProperty": little endian encoded 32bit float
-//!    - "IntProperty": 32bit signed integer
-//!    - "NameProperty": read string
-//!    - "StrProperty": read string
-//!    - "QWordProperty": read 64bit signed integer
-//!    - "ArrayProperty": A nested map of key-value pairs (recurse into step 1).
-//!  - Prepare to read the next property, go to step 1.
+//!  1. Read string. This will be the key
+//!  2. If the key is "None" we're done with given list of key value pairs
+//!  3. Read string to determine the value type
+//!  4. Skip next 8 bytes (there's debate about what this means, but it doesn't
+//!     matter)
+//!  5. Decode the value based on the value type:
+//!      - "BoolProperty": read byte. Does it equal 1?
+//!      - "ByteProperty": read string. If it is "None", skip 1 byte.
+//!        Otherwise, read a second string.
+//!      - "FloatProperty": little endian encoded 32bit float
+//!      - "IntProperty": 32bit signed integer
+//!      - "NameProperty": read string
+//!      - "StrProperty": read string
+//!      - "QWordProperty": read 64bit unsigned integer
+//!      - "ArrayProperty":
+//!        - read 32 bit integer: n = length of array (number of elements)
+//!        - A nested map of key-value pairs. Repeatedly recurse into step 1, n times.
+//!      - "StructProperty":
+//!        - read string: name
+//!        - A nested map of key-value pairs. Recurse into step 1.
+//!  6. Prepare to read the next property, go to step 1.
+//!
+//! There are quirks for legacy versions, e.g. 0.0 has BoolProperty being 4 bytes
+//! and "ByteProperty" being a single string.
 //!
 //! ## Body
 //!
@@ -98,7 +106,18 @@
 //!
 //! Do note that the network data is bit level. Meaning that a parser will read
 //! bit by bit. Thus a request for 32bits of data may span 5 bytes if the parser
-//! was in the middle of a byte.
+//! was in the middle of a byte. Beware of handling endianness here: we read bytes
+//! sequentially, and then within each byte we take bits from least significant
+//! to most significant. For example, say we had the following 2 bytes in memory:
+//! ```ignore
+//!     abcdefgh ijklmnop
+//! ```
+//! Here, `a` is the most significant bit of the first byte, and `h` is the least
+//! significant. The replay will want the bits in the order `hgfedcba ponmlkji`.
+//! For integers, bits are read from least significant to most significant, i.e.
+//! `h` becomes the LSB of our integer. Floats should be bit-cast from the
+//! little-endian integer read in. On little endian hosts, all this amounts to is
+//! simple right-shifting.
 //!
 //! Each frame is led by a pair of 32bit floating point numbers representing the
 //! absolute time of a frame and the delta, or elapsed time, from the previous
@@ -108,7 +127,9 @@
 //!
 //! - While there is more actor data in the frame (bit is on)
 //!   - Decode the actor id, which is the number of bits needed to represent the
-//!     "NumChannels" value in the header
+//!     "MaxChannels" value in the header. For example, if MaxChannels is 1023,
+//!     we either consume 9 or 10 bits (the 10th bit is consumed only if
+//!     setting it still keeps our value under 1023).
 //!   - If the actor is alive (bit is on)
 //!     - If actor is new (bit is on)
 //!       - Parse new actor:
@@ -120,11 +141,14 @@
 //!         - Decode initial rotation if available (basically is the object a
 //!           ball or car): Rotation
 //!
+//! See `SpawnTrajectory` for which ObjectIds have an initial position and/or an initial rotation.
+//!
 //! Quick aside:
 //!
 //! Vector3i:
 //!
-//!   - size in bits: read five bits not exceeding 22
+//!   - size in bits: read 4 or 5 bits (value less than 22, or 20 if net version < 7).
+//!     The 5th bit is only read if setting it still keeps our value under the bound.
 //!   - bias: 2^(size in bits + 1)
 //!   - bit_limit: size in bits + 2
 //!   - x: (read bits (bit_limit) - bias)
@@ -133,9 +157,9 @@
 //!
 //! Rotation:
 //!
-//!   - yaw: signed 8 bits
-//!   - pitch: signed 8 bits
-//!   - roll: signed 8 bits
+//!   - yaw: is present? (1 bit). If so, signed 8 bit integer
+//!   - pitch: is present? (1 bit). If so, signed 8 bit integer
+//!   - roll: is present? (1 bit). If so, signed 8 bit integer
 //!
 //! Ok, we can decode a new actor! How about update an existing actor with a new
 //! attribute? The actor is new bit would be off. Every actor receiving an
